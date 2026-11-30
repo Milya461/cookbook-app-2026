@@ -34,6 +34,23 @@ const recipeData=[
 const CUSTOM_KEY='cookbookUserRecipesV2';
 function loadCustom(){try{const a=JSON.parse(localStorage.getItem(CUSTOM_KEY)||'[]');return Array.isArray(a)?a:[]}catch(_){return[]}}
 let customRecipes=loadCustom(),currentView='home',currentRecipeId='';
+/* Перенос пользовательских рецептов из прежней версии приложения */
+(function migrateOldCustomRecipes(){try{
+ const legacy=JSON.parse(localStorage.getItem('cookbookCustomRecipesV1')||'[]');
+ if(!Array.isArray(legacy)||!legacy.length)return;
+ const known=['блины','блинчики','болоньезе','лазанья'];
+ const existing=new Set(customRecipes.map(x=>String(x.title||'').trim().toLocaleLowerCase('ru-RU')));
+ legacy.forEach((item,i)=>{
+  if(!item||!item.title)return;
+  const title=String(item.title).trim(),norm=title.toLocaleLowerCase('ru-RU');
+  if(known.includes(norm)||existing.has(norm))return;
+  const rawSteps=Array.isArray(item.steps)?item.steps:[];
+  const steps=rawSteps.map((step,j)=>Array.isArray(step)?step:[ 'Шаг '+(j+1),String(step),'']);
+  customRecipes.push({id:String(item.id||('legacy-'+Date.now()+'-'+i)),title,category:item.category||'Мои рецепты',desc:item.desc||item.description||'',time:String(item.prepTime||item.time||''),photo:item.image||item.photo||'',ingredients:Array.isArray(item.ingredients)?item.ingredients:[],steps});
+  existing.add(norm);
+ });
+ localStorage.setItem(CUSTOM_KEY,JSON.stringify(customRecipes));
+ }catch(_){}})();
 const allRecipes=()=>[...recipeData,...customRecipes];
 function saveCustom(){try{localStorage.setItem(CUSTOM_KEY,JSON.stringify(customRecipes))}catch(_){alert('Не удалось сохранить рецепт в этом браузере. Проверь свободное место.')}} 
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
